@@ -12,6 +12,18 @@ wheels = [
 ]
 
 [[package]]
+name = "mecab"
+version = "0.996.13"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5b/5f/e4573d864e450c0741aaf0cbbe4b858b3a4138405f2ad9e727bd092b1c6c/mecab-0.996.13-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:6b0f39346b1baebe80440b45878ee49472d627fea6f75ef93feebd328f6f14fa", size = 5240452, upload-time = "2025-12-14T13:28:22.745Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/be/a9f966eaa2dea8ad28cd3eb60022ab14036a090e763cd095f922585f699f/mecab-0.996.13-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:a17eb2c5d061f601b16bfa5aa4ed9e7eac8d3183960c1e805cd4d1d743651901", size = 5246200, upload-time = "2025-12-14T13:28:24.12Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/3b/110d9bde765f41eb4c30647e2428dd947d6034a0d0b32f4a97847532d434/mecab-0.996.13-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:014dfda3e72b1a5bc7668f43bd05a731a18f2a6d7363453026a860d208ea6b2c", size = 5441936, upload-time = "2025-12-14T13:28:25.592Z" },
+    { url = "https://files.pythonhosted.org/packages/58/d5/e5baf5af1759bf5f21ba83debd5a82c429d5100672804b1deeb2ddf7e920/mecab-0.996.13-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:8b40092347493cfd2b788d6cfd51ce24aeff52223145a7282d29b061823a1aee", size = 5609995, upload-time = "2025-12-14T13:28:27.099Z" },
+    { url = "https://files.pythonhosted.org/packages/12/ec/6f7f0bf9068b5b262469e27f7003d9ea801088c33f2fe3944dff63f5c7df/mecab-0.996.13-cp314-cp314-win_amd64.whl", hash = "sha256:f30ead7e35985b8c0f82899a46c5643de55b77d05f23454d62f00ca96ae222aa", size = 518425, upload-time = "2025-12-14T13:28:28.58Z" },
+]
+
+[[package]]
 name = "mecab-python3"
 version = "1.0.12"
 source = { registry = "https://pypi.org/simple" }
@@ -33,6 +45,7 @@ name = "nlp2025"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "mecab" },
     { name = "mecab-python3" },
     { name = "numpy" },
     { name = "pandas" },
@@ -47,6 +60,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "mecab", specifier = ">=0.996.13" },
     { name = "mecab-python3", specifier = ">=1.0.12" },
     { name = "numpy", specifier = ">=2.4.1" },
     { name = "pandas", specifier = ">=2.3.3" },
