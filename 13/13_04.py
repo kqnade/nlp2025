@@ -4,9 +4,10 @@
 
 import MeCab
 import pandas as pd
-from tabulate import tabulate
 from sklearn.feature_extraction.text import CountVectorizer
 import warnings
+from sklearn.svm import SVC
+from sklearn.metrics import accuracy_score
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
@@ -33,9 +34,6 @@ def my_tokenizer(text):
 # -------------------------------------------------------
 # 13-04 BoWによる文章のクラス予測精度　(SVM: test_data.csv)
 # -------------------------------------------------------
-
-from sklearn.svm import SVC
-from sklearn.metrics import accuracy_score
 
 train_data = pd.read_csv("./train_data.csv")
 train_texts = train_data["text"]  # text行をリスト化

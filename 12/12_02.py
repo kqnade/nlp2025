@@ -1,5 +1,4 @@
 import MeCab
-from sklearn.feature_extraction.text import CountVectorizer
 
 
 def my_tokenizer(text):

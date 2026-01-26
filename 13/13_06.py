@@ -4,9 +4,10 @@
 
 import MeCab
 import pandas as pd
-from tabulate import tabulate
-from sklearn.feature_extraction.text import CountVectorizer
 import warnings
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.svm import SVC
+from sklearn.metrics import accuracy_score
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
@@ -33,10 +34,6 @@ def my_tokenizer(text):
 # -------------------------------------------------------
 # 13-06 TF-IDFによる文章のクラス予測精度 (特徴量結合 Ver.)
 # -------------------------------------------------------
-
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.svm import SVC
-from sklearn.metrics import accuracy_score
 
 train_data = pd.read_csv("./train_data.csv")
 train_text = train_data["text"]  # 学習テキスト

@@ -4,9 +4,8 @@
 
 import MeCab
 import pandas as pd
-from sklearn.feature_extraction.text import CountVectorizer
 from tabulate import tabulate
-import math
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 
 def my_tokenizer(text):
@@ -32,7 +31,6 @@ def my_tokenizer(text):
 # 11-05 各文章の主要トークンのTF-IDFをTfidfVectorizer()を使って算出する
 # -------------------------------------------------------
 
-from sklearn.feature_extraction.text import TfidfVectorizer
 
 documents = [
     "好物はリンゴとミカンだ",

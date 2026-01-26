@@ -4,7 +4,7 @@
 
 import MeCab
 import pandas as pd
-from tabulate import tabulate
+from sklearn.svm import SVC
 from sklearn.feature_extraction.text import CountVectorizer
 
 
@@ -30,7 +30,6 @@ def my_tokenizer(text):
 # -------------------------------------------------------
 # 13-03 SVMで入力テキストのクラスを予測し，返答文を出力
 # -------------------------------------------------------
-from sklearn.svm import SVC
 
 # 学習テキストデータ読み込み
 train_data = pd.read_csv("./train_data.csv")

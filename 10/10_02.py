@@ -3,9 +3,6 @@
 # -------------------------------------------------------
 
 import MeCab
-import pandas as pd
-import math
-from tabulate import tabulate
 
 
 def my_tokenizer(text):

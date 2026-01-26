@@ -4,8 +4,8 @@
 
 import MeCab
 import pandas as pd
-import math
 from tabulate import tabulate
+from sklearn.feature_extraction.text import CountVectorizer
 
 
 def my_tokenizer(text):
@@ -37,8 +37,6 @@ documents = [
     "ミカンは冷凍ミカンが美味",
 ]
 
-
-from sklearn.feature_extraction.text import CountVectorizer
 
 for i, text in enumerate(documents):
     print(f"{i + 1}: {my_tokenizer(text)}")
