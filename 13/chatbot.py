@@ -1,4 +1,8 @@
-import MeCab
+import os
+try:
+    import MeCab
+except ImportError:
+    MeCab = None
 import pandas as pd
 import json
 import warnings
@@ -6,7 +10,7 @@ import re
 import unicodedata
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.svm import SVC
-from sklearn.linear_model import LogisticRegression
+from sklearn.linear_model import LogisticRegression, SGDClassifier
 from sklearn.ensemble import VotingClassifier, RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report
 from scipy.sparse import hstack
@@ -105,18 +109,156 @@ class TextPreprocessor:
 
 class MeCabTokenizer:
     _tagger = None
+    _mecab_available = None
+    _warned = False
+    _fallback_reason = None
+    _particle_tokens = {
+        "は",
+        "が",
+        "を",
+        "に",
+        "で",
+        "と",
+        "も",
+        "へ",
+        "や",
+        "の",
+        "から",
+        "まで",
+        "より",
+        "ね",
+        "よ",
+        "か",
+        "な",
+        "だ",
+        "です",
+        "ます",
+    }
+    _keep_auxverbs = {"たい", "ない", "らしい", "みたい", "ようだ"}
+    _fallback_pattern = re.compile(
+        r"[A-Za-z]+|\d+|[一-龥々〆ヵヶ]+|[ぁ-ゖ]+|[ァ-ヺー]+"
+    )
+    _kanji_pattern = re.compile(r"^[一-龥々〆ヵヶ]+$")
+    _hiragana_pattern = re.compile(r"^[ぁ-ゖ]+$")
+
+    @classmethod
+    def _detect_dictionary_path(cls):
+        env_path = os.environ.get("MECAB_DICT_PATH")
+        if env_path and os.path.isdir(env_path):
+            return env_path
+
+        candidate_paths = [
+            "/var/lib/mecab/dic/ipadic-utf8",
+            "/var/lib/mecab/dic/ipadic",
+            "/usr/lib/x86_64-linux-gnu/mecab/dic/ipadic",
+            "/usr/local/lib/mecab/dic/ipadic",
+            "/usr/share/mecab/dic/ipadic",
+            "/usr/local/share/mecab/dic/ipadic",
+        ]
+        for path in candidate_paths:
+            if os.path.isdir(path):
+                return path
+        return None
+
+    @classmethod
+    def _warn_fallback(cls):
+        if cls._warned:
+            return
+        print("警告: MeCab辞書が見つからないため簡易トークナイザに切り替えます。")
+        if cls._fallback_reason:
+            summary = next(
+                (line.strip() for line in cls._fallback_reason.splitlines() if line.strip()),
+                "",
+            )
+            if summary:
+                print(f"      MeCab初期化エラー: {summary}")
+        print("      MECAB_DICT_PATHで辞書パスを指定できます。")
+        cls._warned = True
+
+    @classmethod
+    def _try_create_tagger(cls, args):
+        try:
+            tagger = MeCab.Tagger(args) if args else MeCab.Tagger()
+            tagger.parse("")
+            return tagger, None
+        except RuntimeError as e:
+            return None, str(e)
 
     @classmethod
     def get_tagger(cls):
+        if cls._mecab_available is False:
+            return None
         if cls._tagger is None:
-            try:
-                cls._tagger = MeCab.Tagger(
-                    "-r /etc/mecabrc -d /var/lib/mecab/dic/ipadic-utf8"
-                )
-            except:
-                cls._tagger = MeCab.Tagger()
-            cls._tagger.parse("")
+            if MeCab is None:
+                cls._fallback_reason = "MeCabがインストールされていません。"
+                cls._mecab_available = False
+                cls._warn_fallback()
+                return None
+
+            dict_path = cls._detect_dictionary_path()
+            mecabrc = "/etc/mecabrc"
+            args_candidates = []
+            args_with_dict = []
+            if os.path.exists(mecabrc):
+                args_with_dict.extend(["-r", mecabrc])
+            if dict_path:
+                args_with_dict.extend(["-d", dict_path])
+            if args_with_dict:
+                args_candidates.append(" ".join(args_with_dict))
+            args_candidates.append("")
+
+            last_error = None
+            for args in args_candidates:
+                tagger, error = cls._try_create_tagger(args)
+                if tagger is not None:
+                    cls._tagger = tagger
+                    cls._mecab_available = True
+                    return cls._tagger
+                last_error = error
+
+            cls._fallback_reason = last_error
+            cls._mecab_available = False
+            cls._warn_fallback()
+            return None
         return cls._tagger
+
+    @classmethod
+    def _is_particle(cls, token):
+        return token in cls._particle_tokens
+
+    @classmethod
+    def _is_kanji(cls, token):
+        return bool(cls._kanji_pattern.match(token))
+
+    @classmethod
+    def _is_hiragana(cls, token):
+        return bool(cls._hiragana_pattern.match(token))
+
+    @classmethod
+    def _fallback_tokenize(cls, text, use_stopwords):
+        matches = [m.group() for m in cls._fallback_pattern.finditer(text)]
+        if not matches:
+            return []
+
+        result = []
+        for index, token in enumerate(matches):
+            if cls._is_particle(token):
+                continue
+            if use_stopwords and TextPreprocessor.is_stopword(token):
+                continue
+            result.append(token)
+
+            if cls._is_kanji(token) and index + 1 < len(matches):
+                next_token = matches[index + 1]
+                if (
+                    cls._is_hiragana(next_token)
+                    and len(next_token) <= 3
+                    and not cls._is_particle(next_token)
+                ):
+                    merged = f"{token}{next_token}"
+                    if not (use_stopwords and TextPreprocessor.is_stopword(merged)):
+                        result.append(merged)
+        return result
 
     @classmethod
     def tokenize(cls, text, use_stopwords=False, use_preprocessing=True):
@@ -124,6 +266,8 @@ class MeCabTokenizer:
             text = TextPreprocessor.normalize_text(text)
 
         tagger = cls.get_tagger()
+        if tagger is None:
+            return cls._fallback_tokenize(text, use_stopwords)
         node = tagger.parseToNode(text)
         result = []
 
@@ -132,29 +276,37 @@ class MeCabTokenizer:
             if features[0] != "BOS/EOS":
                 pos = features[0]  # 品詞
 
-                # 助詞、助動詞、記号を除外（元のフィルタリングを維持）
-                if pos not in ["助詞", "助動詞", "記号"]:
-                    # 基本形を優先、なければ表層形を使用
-                    if len(features) > 6 and features[6] != "*":
-                        token = features[6]
-                    else:
-                        token = node.surface
+                # 助詞、記号を除外
+                if pos in ["助詞", "記号"]:
+                    node = node.next
+                    continue
 
-                    # ストップワードフィルタリング（オプション）
-                    if use_stopwords and TextPreprocessor.is_stopword(token):
-                        node = node.next
-                        continue
+                # 助動詞は意味に寄与するもののみ残す
+                if pos == "助動詞" and node.surface not in cls._keep_auxverbs:
+                    node = node.next
+                    continue
 
-                    # 空トークンを除外
-                    if token and token.strip():
-                        result.append(token)
+                # 基本形を優先、なければ表層形を使用
+                if len(features) > 6 and features[6] != "*":
+                    token = features[6]
+                else:
+                    token = node.surface
+
+                # ストップワードフィルタリング（オプション）
+                if use_stopwords and TextPreprocessor.is_stopword(token):
+                    node = node.next
+                    continue
+
+                # 空トークンを除外
+                if token and token.strip():
+                    result.append(token)
 
             node = node.next
 
         return result
 
 
-class ImprovedChatbot:
+class Chatbot:
     def __init__(
         self,
         train_data_path="./train_data.csv",
@@ -192,16 +344,15 @@ class ImprovedChatbot:
             raise Exception(f"データ読み込みエラー: {e}")
 
     def _initialize_vectorizers(self):
-        """特徴量抽出器を初期化（最適化済みパラメータ）"""
-        # 最適パラメータ: max_df=0.85で精度77.66%達成
+        """特徴量抽出器を初期化"""
         self.word_vectorizer = TfidfVectorizer(
             tokenizer=lambda x: MeCabTokenizer.tokenize(
                 x, use_stopwords=False, use_preprocessing=True
             ),
-            ngram_range=(1, 3),
+            ngram_range=(1, 2),
             token_pattern=None,
             min_df=1,
-            max_df=0.85,  # 最適化: 0.90 -> 0.85
+            max_df=0.85,
             sublinear_tf=True,
             use_idf=True,
             smooth_idf=True,
@@ -210,9 +361,9 @@ class ImprovedChatbot:
 
         self.char_vectorizer = TfidfVectorizer(
             analyzer="char",
-            ngram_range=(1, 5),
+            ngram_range=(1, 4),
             min_df=1,
-            max_df=0.85,  # 最適化: 0.90 -> 0.85
+            max_df=0.85,
             sublinear_tf=True,
             use_idf=True,
             smooth_idf=True,
@@ -295,6 +446,16 @@ class ImprovedChatbot:
                             class_weight="balanced",
                             random_state=42,
                             n_jobs=-1,
+                        ),
+                    ),
+                    (
+                        "sgd",
+                        SGDClassifier(
+                            alpha=0.001,
+                            loss="modified_huber",
+                            class_weight="balanced",
+                            max_iter=5000,
+                            random_state=42,
                         ),
                     ),
                 ],
@@ -441,11 +602,10 @@ class ImprovedChatbot:
 
 
 if __name__ == "__main__":
-    print("改善版チャットボットを起動中...\n")
+    print("チャットボットを起動中...\n")
 
-    # アンサンブルモデル（前処理強化版）
-    print("=== アンサンブルモデル（前処理+名寄せ辞書） ===")
-    bot_ensemble = ImprovedChatbot(use_ensemble=True, verbose=True)
+    print("=== アンサンブルモデル ===")
+    bot_ensemble = Chatbot(use_ensemble=True, verbose=True)
     bot_ensemble.evaluate(show_report=False)
 
     # 使用例
